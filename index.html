@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>学校用かんたんリネームツール - Seiton（整頓）</title>
+    <!-- Tailwind CSS (デザイン用) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- JSZip (ファイル圧縮用) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <!-- FileSaver (ファイル保存用) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Zen Maru Gothic', sans-serif;
+            background-color: #f0f9ff;
+        }
+        .drag-active {
+            border-color: #3b82f6 !important;
+            background-color: #eff6ff !important;
+        }
+        /* スクロールバーのカスタマイズ */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+</head>
+<body class="text-slate-700 min-h-screen p-4 md:p-8">
+
+    <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
+        
+        <!-- ヘッダー -->
+        <header class="bg-blue-600 text-white p-6 text-center relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-full opacity-10 bg-[url('https://www.transparenttextures.com/patterns/notebook.png')]"></div>
+            <h1 class="text-3xl font-bold relative z-10 flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M12 13v6"/><path d="M15 16l-3 3-3-3"/></svg>
+                Seiton（整頓）
+            </h1>
+            <p class="mt-2 text-blue-100 relative z-10 text-sm md:text-base">
+                学校現場のための、安心・安全なファイル名変更ツール。<br>
+                処理はすべてこのパソコン内で行われます。外部にデータは送信されません。
+            </p>
+        </header>
+
+        <main class="p-6">
+            
+            <!-- ステップ1: ファイル選択 -->
+            <section class="mb-8">
+                <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                    <span class="bg-blue-100 text-blue-600 w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold">1</span>
+                    ファイルを選ぶ
+                </h2>
+                
+                <div id="dropZone" class="border-4 border-dashed border-slate-300 rounded-xl p-8 text-center cursor-pointer transition-all hover:border-blue-400 hover:bg-slate-50 group">
+                    <input type="file" id="fileInput" class="hidden" multiple>
+                    <div class="pointer-events-none">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto text-slate-400 group-hover:text-blue-500 mb-4 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                        </svg>
+                        <p class="text-lg font-bold text-slate-600 group-hover:text-blue-600">
+                            ここにファイルをドラッグ＆ドロップ
+                        </p>
+                        <p class="text-sm text-slate-500 mt-2">
+                            またはクリックして写真や文書を選択<br>
+                            （JPG, PNG, PDF, Wordなど何でもOK）
+                        </p>
+                    </div>
+                </div>
+                <p id="fileCount" class="text-center mt-2 text-sm text-slate-500 hidden">0個のファイルを選択中</p>
+            </section>
+
+            <!-- ステップ2: リネーム設定 -->
+            <section id="settingsArea" class="mb-8 opacity-50 pointer-events-none transition-opacity duration-300">
+                <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                    <span class="bg-blue-100 text-blue-600 w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold">2</span>
+                    名前のルールを決める
+                </h2>
+
+                <!-- タブ切り替え -->
+                <div class="flex border-b border-slate-200 mb-6">
+                    <button id="tabPattern" class="flex-1 py-3 px-4 text-center border-b-2 border-blue-600 text-blue-600 font-bold bg-blue-50 hover:bg-blue-100 transition-colors rounded-t-lg" onclick="switchMode('pattern')">
+                        🅰️ まとめて連番
+                    </button>
+                    <button id="tabManual" class="flex-1 py-3 px-4 text-center border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50 transition-colors rounded-t-lg" onclick="switchMode('manual')">
+                        ✏️ ひとつずつ編集
+                    </button>
+                </div>
+
+                <!-- モードA: パターン連番 -->
+                <div id="modePattern" class="bg-slate-50 p-6 rounded-lg border border-slate-200">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-bold mb-2 text-slate-600">行事名・科目名など</label>
+                            <input type="text" id="keywordInput" value="行事写真" class="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow" placeholder="例：運動会、1年A組" oninput="updatePreview()">
+                        </div>
+                        <div class="flex gap-4">
+                            <div class="flex-1">
+                                <label class="block text-sm font-bold mb-2 text-slate-600">開始番号</label>
+                                <input type="number" id="startNum" value="1" min="1" class="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" oninput="updatePreview()">
+                            </div>
+                            <div class="flex-1">
+                                <label class="block text-sm font-bold mb-2 text-slate-600">桁数 (例: 3→001)</label>
+                                <input type="number" id="digitNum" value="3" min="1" max="5" class="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" oninput="updatePreview()">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <label class="block text-sm font-bold mb-2 text-slate-600">ファイル名のパターン</label>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="text" id="patternInput" value="{日付}_{行事名}_{連番}" class="flex-1 p-3 border border-slate-300 rounded-lg bg-white text-slate-700 font-mono text-sm focus:ring-2 focus:ring-blue-500 outline-none" oninput="updatePreview()">
+                            <button onclick="resetPattern()" class="text-xs text-blue-500 underline hover:text-blue-700 px-2 py-1">元に戻す</button>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-2">
+                            使えるタグ: 
+                            <span class="bg-slate-200 px-1 rounded cursor-pointer hover:bg-slate-300" onclick="insertTag('{日付}')">{日付}</span>
+                            <span class="bg-slate-200 px-1 rounded cursor-pointer hover:bg-slate-300" onclick="insertTag('{行事名}')">{行事名}</span>
+                            <span class="bg-slate-200 px-1 rounded cursor-pointer hover:bg-slate-300" onclick="insertTag('{連番}')">{連番}</span>
+                            <span class="bg-slate-200 px-1 rounded cursor-pointer hover:bg-slate-300" onclick="insertTag('{元の名前}')">{元の名前}</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- モードB: 手動編集 -->
+                <div id="modeManual" class="bg-slate-50 p-6 rounded-lg border border-slate-200 hidden">
+                    <p class="text-sm text-slate-600 mb-4">
+                        下のリストの「新しいファイル名」をクリックして、直接編集できます。<br>
+                        出席番号順に並べ替えたり、特定のファイルだけ名前を変えたい時に便利です。
+                    </p>
+                </div>
+
+            </section>
+
+            <!-- ステップ3: 確認と保存 -->
+            <section id="previewSection" class="mb-8 hidden">
+                <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                    <span class="bg-blue-100 text-blue-600 w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold">3</span>
+                    確認して保存
+                </h2>
+
+                <div class="bg-white border border-slate-200 rounded-lg overflow-hidden mb-6 shadow-sm">
+                    <div class="max-h-64 overflow-y-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="bg-slate-100 sticky top-0 z-10">
+                                <tr>
+                                    <th class="p-3 text-xs font-bold text-slate-500 uppercase border-b">元のファイル名</th>
+                                    <th class="p-3 text-xs font-bold text-slate-500 uppercase border-b text-center w-8">→</th>
+                                    <th class="p-3 text-xs font-bold text-slate-500 uppercase border-b">新しいファイル名 (プレビュー)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="previewBody" class="text-sm divide-y divide-slate-100">
+                                <!-- JSで生成 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="text-center">
+                    <button onclick="downloadZip()" class="bg-green-500 hover:bg-green-600 text-white font-bold py-4 px-8 rounded-full shadow-lg transform transition hover:-translate-y-1 hover:shadow-xl flex items-center justify-center gap-2 mx-auto w-full md:w-auto min-w-[300px]">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        まとめてZIPで保存する
+                    </button>
+                    <p class="text-xs text-slate-400 mt-3">
+                        ※元のファイルは変更されません。新しい名前の複製が保存されます。
+                    </p>
+                </div>
+            </section>
+
+        </main>
+        
+        <footer class="bg-slate-100 p-4 text-center text-xs text-slate-500 border-t border-slate-200">
+            <p>© School Tools Project - ブラウザで完結する安全なツール</p>
+        </footer>
+    </div>
+
+    <!-- ローディングオーバーレイ -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-white/80 backdrop-blur-sm z-50 hidden flex items-center justify-center flex-col">
+        <div class="animate-spin rounded-full h-16 w-16 border-b-4 border-blue-600 mb-4"></div>
+        <p class="text-xl font-bold text-blue-600">処理中...</p>
+        <p class="text-sm text-slate-500">ファイルの数によっては少し時間がかかります</p>
+    </div>
+
+    <script>
+        // 状態管理
+        let files = [];
+        let currentMode = 'pattern'; // 'pattern' or 'manual'
+        const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+
+        // DOM要素
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const settingsArea = document.getElementById('settingsArea');
+        const previewSection = document.getElementById('previewSection');
+        const previewBody = document.getElementById('previewBody');
+        const fileCountDisplay = document.getElementById('fileCount');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+
+        // ドラッグ＆ドロップイベント設定
+        dropZone.addEventListener('click', () => fileInput.click());
+        
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-active');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('drag-active');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-active');
+            handleFiles(e.dataTransfer.files);
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+
+        // ファイル処理の開始
+        function handleFiles(fileList) {
+            if (fileList.length === 0) return;
+
+            // ファイルを配列に変換し、名前順でソート（一般的な期待値に合わせる）
+            files = Array.from(fileList).sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
+            
+            // UI更新
+            fileCountDisplay.textContent = `${files.length}個のファイルを選択中`;
+            fileCountDisplay.classList.remove('hidden');
+            
+            settingsArea.classList.remove('opacity-50', 'pointer-events-none');
+            previewSection.classList.remove('hidden');
+
+            // プレビュー初期更新
+            updatePreview();
+            
+            // スクロール
+            settingsArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // タブ切り替え
+        function switchMode(mode) {
+            currentMode = mode;
+            const tabPattern = document.getElementById('tabPattern');
+            const tabManual = document.getElementById('tabManual');
+            const modePattern = document.getElementById('modePattern');
+            const modeManual = document.getElementById('modeManual');
+
+            if (mode === 'pattern') {
+                tabPattern.classList.add('border-blue-600', 'text-blue-600', 'bg-blue-50');
+                tabPattern.classList.remove('border-transparent', 'text-slate-500');
+                tabManual.classList.remove('border-blue-600', 'text-blue-600', 'bg-blue-50');
+                tabManual.classList.add('border-transparent', 'text-slate-500');
+                
+                modePattern.classList.remove('hidden');
+                modeManual.classList.add('hidden');
+            } else {
+                tabManual.classList.add('border-blue-600', 'text-blue-600', 'bg-blue-50');
+                tabManual.classList.remove('border-transparent', 'text-slate-500');
+                tabPattern.classList.remove('border-blue-600', 'text-blue-600', 'bg-blue-50');
+                tabPattern.classList.add('border-transparent', 'text-slate-500');
+
+                modeManual.classList.remove('hidden');
+                modePattern.classList.add('hidden');
+            }
+            updatePreview();
+        }
+
+        // パターン入力補助
+        function insertTag(tag) {
+            const input = document.getElementById('patternInput');
+            const start = input.selectionStart;
+            const end = input.selectionEnd;
+            const text = input.value;
+            input.value = text.substring(0, start) + tag + text.substring(end);
+            input.focus();
+            input.selectionStart = input.selectionEnd = start + tag.length;
+            updatePreview();
+        }
+        
+        function resetPattern() {
+            document.getElementById('patternInput').value = "{日付}_{行事名}_{連番}";
+            updatePreview();
+        }
+
+        // プレビュー更新 (Core Logic)
+        function updatePreview() {
+            if (files.length === 0) return;
+
+            const pattern = document.getElementById('patternInput').value;
+            const keyword = document.getElementById('keywordInput').value || '名称未設定';
+            const startNum = parseInt(document.getElementById('startNum').value) || 1;
+            const digitNum = parseInt(document.getElementById('digitNum').value) || 3;
+
+            // HTML生成用バッファ
+            let html = '';
+
+            files.forEach((file, index) => {
+                const ext = file.name.substring(file.name.lastIndexOf('.')); // .jpg
+                const originalBase = file.name.substring(0, file.name.lastIndexOf('.')); // filename
+
+                let newNameBase = '';
+
+                if (currentMode === 'pattern') {
+                    // パターンモードの生成ロジック
+                    const currentNum = startNum + index;
+                    const numStr = String(currentNum).padStart(digitNum, '0');
+                    
+                    newNameBase = pattern
+                        .replace(/{日付}/g, todayStr)
+                        .replace(/{行事名}/g, keyword)
+                        .replace(/{連番}/g, numStr)
+                        .replace(/{元の名前}/g, originalBase);
+                } else {
+                    // マニュアルモード：既存の入力があるかDOMをチェック、なければ現在の名前（またはパターン適用後）
+                    const existingInput = document.getElementById(`manual-input-${index}`);
+                    if (existingInput) {
+                        newNameBase = existingInput.value.replace(ext, ''); // 拡張子は除く
+                    } else {
+                        newNameBase = originalBase;
+                    }
+                }
+
+                // 不正な文字の除去（簡易的）
+                newNameBase = newNameBase.replace(/[\\/:*?"<>|]/g, '_');
+                const fullNewName = newNameBase + ext;
+
+                // 表示用HTML
+                // マニュアルモードのときはInput、パターンモードのときはText
+                const nameCellContent = currentMode === 'manual' 
+                    ? `<div class="flex items-center">
+                         <input type="text" id="manual-input-${index}" value="${newNameBase}" 
+                                class="w-full border-b border-blue-300 bg-blue-50 px-2 py-1 focus:outline-none focus:border-blue-600 font-bold text-blue-700"
+                                onchange="updateManualInput(${index}, this.value)">
+                         <span class="text-slate-400 ml-1 text-xs">${ext}</span>
+                       </div>`
+                    : `<span class="font-bold text-blue-600">${fullNewName}</span>`;
+
+                html += `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="p-3 border-b text-slate-600 truncate max-w-[150px]" title="${file.name}">${file.name}</td>
+                        <td class="p-3 border-b text-center text-slate-400">→</td>
+                        <td class="p-3 border-b w-1/2">${nameCellContent}</td>
+                    </tr>
+                `;
+            });
+
+            previewBody.innerHTML = html;
+        }
+
+        // マニュアル入力の保持用（再描画を防ぐため、値だけ更新するロジックも検討できるが今回は簡易実装）
+        function updateManualInput(index, val) {
+            // ここでは特に何もしない。ZIP生成時にDOMから値を読み取る。
+        }
+
+        // ZIP生成とダウンロード
+        async function downloadZip() {
+            if (files.length === 0) return;
+
+            loadingOverlay.classList.remove('hidden');
+
+            try {
+                const zip = new JSZip();
+                const usedNames = new Set();
+                
+                // 少し待ってUIを描画させる
+                await new Promise(resolve => setTimeout(resolve, 100));
+
+                files.forEach((file, index) => {
+                    const ext = file.name.substring(file.name.lastIndexOf('.'));
+                    let newName = '';
+
+                    if (currentMode === 'pattern') {
+                        // テーブルのテキストを取得（確実性を高めるため再計算でも良いが、DOMから取る）
+                        const row = previewBody.children[index];
+                        newName = row.querySelector('.text-blue-600').textContent;
+                    } else {
+                        // Inputから取得
+                        const input = document.getElementById(`manual-input-${index}`);
+                        newName = input.value + ext;
+                    }
+
+                    // 重複回避ロジック
+                    let finalName = newName;
+                    let counter = 1;
+                    while (usedNames.has(finalName)) {
+                        const nameWithoutExt = newName.substring(0, newName.lastIndexOf('.'));
+                        finalName = `${nameWithoutExt}_(${counter})${ext}`;
+                        counter++;
+                    }
+                    usedNames.add(finalName);
+
+                    zip.file(finalName, file);
+                });
+
+                // ZIP生成
+                const content = await zip.generateAsync({type: "blob"});
+                
+                // ファイル名決定
+                let zipName = 'リネーム済みファイル.zip';
+                if (currentMode === 'pattern') {
+                    const keyword = document.getElementById('keywordInput').value;
+                    if(keyword) zipName = `${keyword}_整理済み.zip`;
+                }
+
+                saveAs(content, zipName);
+
+            } catch (error) {
+                alert('エラーが発生しました: ' + error.message);
+                console.error(error);
+            } finally {
+                loadingOverlay.classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
